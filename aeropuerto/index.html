@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tablero de Vuelos</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #111;
+      color: #f5f5f5;
+      font-family: monospace;
+    }
+    h1 {
+      text-align: center;
+      margin: 20px 0;
+      color: #ffcc00;
+    }
+    table {
+      font-size: 1rem;
+    }
+    .estado {
+      font-weight: bold;
+    }
+    .estado[data-estado="En horario"] { color: #28a745; }
+    .estado[data-estado="Retrasado"] { color: #ffc107; }
+    .estado[data-estado="Cancelado"] { color: #dc3545; }
+    .estado[data-estado="Embarcando"] { color: #0dcaf0; }
+    .bandera {
+      width: 40px;
+      border-radius: 5px;
+    }
+    .error {
+      text-align: center;
+      color: #dc3545;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+    .busqueda {
+      margin: 20px auto;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>🛫 Tablero de Vuelos</h1>
+
+  <!-- Formulario de búsqueda -->
+  <div class="busqueda">
+    <form id="form-busqueda" class="d-flex justify-content-center gap-2">
+      <input type="text" id="input-codigo" class="form-control w-25" placeholder="Buscar vuelo por código (ej: LA249)">
+      <button type="submit" class="btn btn-warning">Buscar</button>
+      <button type="button" id="btn-reset" class="btn btn-secondary">Ver todos</button>
+    </form>
+  </div>
+
+  <!-- Tabla -->
+  <div class="container">
+    <table class="table table-dark table-hover table-bordered align-middle">
+      <thead class="table-warning">
+        <tr>
+          <th>Destino</th>
+          <th>Hora de salida</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody id="tabla-vuelos">
+        <!-- Vuelos se renderizan aquí -->
+      </tbody>
+    </table>
+  </div>
+
+  <div id="mensaje-error" class="error"></div>
+
+  <script>
+    let vuelosGlobal = []; // se guarda la lista de vuelos obtenidos
+
+    // Función para renderizar vuelos
+    function renderizarVuelos(vuelos) {
+      const tabla = document.getElementById("tabla-vuelos");
+      const mensajeError = document.getElementById("mensaje-error");
+
+      tabla.innerHTML = ""; // limpiar contenido previo
+      mensajeError.textContent = ""; // limpiar errores
+
+      if (!vuelos || vuelos.length === 0) {
+        mensajeError.textContent = "No se encontraron vuelos para mostrar.";
+        return;
+      }
+
+      vuelos.forEach(vuelo => {
+        const fila = document.createElement("tr");
+        fila.innerHTML = `
+          <td> <img src="${vuelo.bandera_url}" alt="" style="height:20px"> ${vuelo.destino_ciudad} / ${vuelo.destino_pais}</td>
+          <td>${vuelo.hora_salida}</td>
+          <td class="estado" data-estado="${vuelo.estado}">${vuelo.estado}</td>
+        `;
+        tabla.appendChild(fila);
+      });
+    }
+
+    // Función para obtener vuelos desde vuelos.json
+    function obtenerVuelos() {
+      fetch("vuelos.json")
+        .then(res => {
+          if (!res.ok) {
+            throw new Error("Error en la respuesta del servidor");
+          }
+          return res.json();
+        })
+        .then(data => {
+          vuelosGlobal = data; // guardar en variable global
+          renderizarVuelos(vuelosGlobal);
+        })
+        .catch(err => {
+          document.getElementById("mensaje-error").textContent =
+            "❌ No se pudieron obtener los vuelos.";
+          console.error("Error obteniendo vuelos:", err);
+        });
+    }
+
+    // Función para manejar búsqueda
+    function manejadorBusquedaCodigo(event) {
+      event.preventDefault();
+      const codigo = document.getElementById("input-codigo").value.trim().toUpperCase();
+      if (!codigo) return;
+
+      const vueloEncontrado = vuelosGlobal.filter(v => v.codigo === codigo);
+
+      if (vueloEncontrado.length > 0) {
+        renderizarVuelos(vueloEncontrado);
+      } else {
+        document.getElementById("tabla-vuelos").innerHTML = "";
+        document.getElementById("mensaje-error").textContent =
+          `❌ No se encontró el vuelo con código ${codigo}.`;
+      }
+    }
+
+    // Eventos
+    document.getElementById("form-busqueda").addEventListener("submit", manejadorBusquedaCodigo);
+    document.getElementById("btn-reset").addEventListener("click", () => renderizarVuelos(vuelosGlobal));
+
+    // Ejecutar al inicio y luego cada 1 minuto
+    obtenerVuelos();
+    setInterval(obtenerVuelos, 60000);
+  </script>
+</body>
+</html>
